@@ -1,0 +1,12 @@
+{
+  "name": "bunhal-score-helper",
+  "private": true,
+  "type": "module",
+  "description": "학기말 분할 점수 도움 자료 웹 버전 (브라우저에서만 처리)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1"
+  }
+}

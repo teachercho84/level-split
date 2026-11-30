@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+# 학생 점수가 들어 있을 수 있는 엑셀 파일은 저장소에 올리지 않는다
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+# 원본 자료 폴더와 압축본
+학기말 분할 점수 도움 자료*/
+학기말 분할 점수 도움 자료*.zip
+tests/fixtures/real/

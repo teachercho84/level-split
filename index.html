@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학기말 최종 분할점수 산출 도우미</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="brand">
+      <img class="brand-icon" src="assets/favicon.svg" alt="" width="44" height="44">
+      <div>
+        <h1>학기말 최종 분할점수 산출 도우미</h1>
+        <div class="sub" id="summary">평가 설정을 입력해 주세요.</div>
+      </div>
+    </div>
+    <div class="masthead-actions">
+      <button type="button" class="btn btn-quiet" id="openHelp">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><circle cx="12" cy="17.8" r=".6" fill="currentColor"/></svg>
+        사용법
+      </button>
+      <button type="button" class="btn btn-quiet" id="resetAll">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        전체 초기화
+      </button>
+    </div>
+  </header>
+
+  <p class="privacy">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    올린 점수 파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다. 평가 설정만 이 브라우저에 저장되고, 학생 점수는 저장되지 않아요.
+  </p>
+
+  <div id="errorBanner" class="banner banner-error" role="alert" hidden></div>
+  <div id="infoBanner" class="banner banner-info" role="status" hidden></div>
+  <div class="app">
+    <nav id="stepNav" class="step-nav" aria-label="단계"></nav>
+
+    <main class="step-main" id="stepMain">
+      <section class="step" id="step1" data-step="1">
+        <div class="card" id="cardSettings" aria-labelledby="stepSettings"></div>
+      </section>
+
+      <section class="step" id="step2" data-step="2" hidden>
+        <div class="card" id="cardCuts" aria-labelledby="stepCuts"></div>
+      </section>
+
+      <section class="step" id="step3" data-step="3" hidden>
+        <div class="card" id="cardUpload" aria-labelledby="stepUpload"></div>
+      </section>
+
+      <section class="step" id="step4" data-step="4" hidden>
+        <div id="stepInfo" class="banner banner-info" role="status" hidden></div>
+        <div class="card" id="cardAnalysis" aria-labelledby="stepAnalysis" hidden></div>
+        <div class="card" id="cardRecommend" aria-labelledby="stepRecommend" hidden></div>
+      </section>
+
+      <section class="step" id="step5" data-step="5" hidden>
+        <div class="card card-action" id="cardExport">
+          <div>
+            <h2 class="card-title">5. 결과 저장</h2>
+            <p class="soft">분할점수, 학생별 성취도, 반별 분석, 수행 분할점수 추천값을 엑셀 한 파일로 저장합니다.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-large" id="exportBtn">결과 엑셀 저장</button>
+        </div>
+      </section>
+
+      <div class="step-actions" id="stepActions"></div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>© 2026 TeacherCHO84</span>
+    <a href="mailto:teachercho84@gmail.com">teachercho84@gmail.com</a>
+  </footer>
+</div>
+
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="help-body">
+    <h2 id="helpTitle">사용 방법</h2>
+    <p class="soft help-privacy">왼쪽 단계 메뉴에서 단계를 고르거나 아래의 이전·다음 버튼으로 이동하세요. 잠긴 단계는 앞 단계를 마치면 열립니다.</p>
+    <ol class="help-steps">
+      <li>
+        <b>평가 설정 (1단계)</b>
+        <span>학년을 고르고, 평가계획서대로 지필·수행 항목과 <b>반영비율(합계 100%)</b>, 배점을 입력하세요. 항목은 얼마든지 추가·삭제할 수 있어요. 1학년 공통과목은 A·B·C·D·E·<b>I(미도달)</b>, 2·3학년 선택과목은 A~E로 판정합니다.</span>
+      </li>
+      <li>
+        <b>분할점수 입력 (2단계)</b>
+        <span>지필 분할점수는 나이스에 입력한 값을 그대로 쓰세요(소수 둘째 자리까지). 수행 분할점수는 처음에 기본값 90·80·70·60·50으로 두면 됩니다. <b>최종 분할점수</b>는 반영비율대로 자동 계산돼요. 학생 점수가 없어도 이 단계까지는 시험 전에 쓸 수 있어요.</span>
+      </li>
+      <li>
+        <b>점수 올리기 (3단계)</b>
+        <span>“양식 내려받기”로 받은 엑셀에 학생별 원점수를 입력해 올리세요. 반은 몇 개든, 학생은 몇 명이든 괜찮아요. 미응시는 빈칸으로 두면 0점 처리됩니다.</span>
+      </li>
+      <li>
+        <b>분석하기와 추천 (4단계)</b>
+        <span>점수를 올린 뒤 <b>분석하기</b>를 누르면 4단계로 넘어갑니다. <b>A 비율이 상한(23.9%) 이하인지, 1학년은 I가 0명인지</b> 진단하고, 경고가 뜨면 조건을 만족하는 <b>정수 수행 분할점수</b>를 추천해요. “추천값 적용”을 누르면 진단이 바로 갱신됩니다. 왼쪽 단계 메뉴의 4단계에는 <b>A 비율과 ✅/⚠️</b>가 늘 표시되고, 2단계에서 분할점수를 고치면 실시간으로 바뀌어요. 지필 분할점수는 이미 확정된 값이라 바뀌지 않습니다.</span>
+      </li>
+    </ol>
+    <p class="soft help-privacy">올린 파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-primary" id="helpClose">닫기</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
