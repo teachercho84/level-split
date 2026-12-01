@@ -476,7 +476,7 @@ function renderAnalysis(model) {
   if (!model) return;
   const { dist, diag } = model;
   const lv = levelsFor(state.grade);
-  const head = dist.perClass.map((c) => `<th scope="col">${esc(c.name)} 인원</th><th scope="col">${esc(c.name)} 비율</th>`).join('');
+  const head = dist.perClass.map((c) => `<th scope="col">${esc(c.name)}<br>인원</th><th scope="col">${esc(c.name)}<br>비율</th>`).join('');
   const rows = lv
     .map((l) => {
       const cells = dist.perClass
@@ -500,7 +500,7 @@ function renderAnalysis(model) {
     <h2 class="card-title" id="stepAnalysis">성취도 분석 (진단)</h2>
     <div class="table-scroll">
       <table class="grid compact dist-table">
-        <thead><tr><th scope="col">성취도</th>${head}<th scope="col">전체 인원</th><th scope="col">전체 비율</th></tr></thead>
+        <thead><tr><th scope="col">성취도</th>${head}<th scope="col">전체<br>인원</th><th scope="col">전체<br>비율</th></tr></thead>
         <tbody>${rows}<tr class="row-sum"><th scope="row">합계(응시)</th>${sumCells}<td>${dist.overall.total}</td><td></td></tr></tbody>
       </table>
     </div>
