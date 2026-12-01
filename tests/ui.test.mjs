@@ -357,3 +357,39 @@ test('1학년: 적용 결과 패널에 I(미도달) 인원이 n명 → 0명으�
   assert.match(text, /I\(미도달\)\s*[1-9]\d*명 ⚠️\s*→\s*0명 ✅/);
   assert.match(navItem(4).textContent, /I 0명/);
 });
+
+test('추천값이 배점을 넘으면: 추천값 적용은 막히고, 배점 한도로 적용하면 100이 들어가며 되돌릴 수 있다', async () => {
+  go(1);
+  const sel = $('gradeSel');
+  sel.value = '2';
+  sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+  go(2);
+  fillPaperCuts();
+  for (const [b, v] of Object.entries({ AB: 90, BC: 80, CD: 70, DE: 60 })) type(cutInput('i3', b), v);
+  go(3);
+  // 10명 모두 만점 → A를 상한 이하로 줄이려면 수행 분할점수가 배점(100)을 넘어야 한다
+  const rows = [['반', '번호', '1차 지필', '2차 지필', '수행1']];
+  for (let no = 1; no <= 10; no += 1) rows.push([1, no, 100, 100, 100]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '점수');
+  const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  await upload({ name: '만점.xlsx', arrayBuffer: async () => buf });
+  $('analyzeBtn').click();
+  assert.deepEqual(visibleSteps(), [4]);
+
+  const card = $('cardRecommend').textContent;
+  assert.ok(document.querySelector('#cardRecommend .rec-over'), '배점을 넘는 추천값 칸이 표시된다');
+  assert.match(card, /배점을 넘는 추천값/);
+  assert.match(card, /실현 불가/);
+  assert.equal($('applyRec').disabled, true, '추천값 그대로 적용은 막는다');
+  assert.ok($('applyCapped'), '배점 한도로 적용 버튼');
+  $('applyRec').click();
+  assert.equal(cutInput('i3', 'AB').value, '90', '막힌 버튼은 아무것도 바꾸지 않는다');
+
+  $('applyCapped').click();
+  assert.equal(cutInput('i3', 'AB').value, '100');
+  assert.ok(Number(cutInput('i3', 'BC').value) <= 100);
+  assert.match($('applyResult').textContent, /아직 조건을 만족하지 못해요/);
+  $('undoRec').click();
+  assert.equal(cutInput('i3', 'AB').value, '90');
+});

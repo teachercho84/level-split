@@ -111,15 +111,23 @@ export function recommend({
 
   const byBoundary = { AB };
 
+  // 아래 경계가 0 미만으로 계산돼 0으로 올린 경우를 기록한다(급간이 좁아지거나 경계가 겹침).
+  // A/B와 E/I가 0이 되는 것은 0이 최소값인 정상 상황이라 기록하지 않는다.
+  const belowZero = [];
+  const lowClamp = (raw, it, boundary) => {
+    if (raw < 0) belowZero.push({ item: it.name, boundary, raw });
+    return Math.max(0, raw);
+  };
+
   // ── 나머지 경계 ──────────────────────────────────────────────────
   if (!g1) {
     // 2·3학년: A/B에서 15점(배점 100 기준)씩 낮춘다
     const BC = {}, CD = {}, DE = {};
     for (const it of perf) {
       const gap = (gapPct / 100) * Number(it.max);
-      BC[it.id] = Math.max(0, Math.floor(AB[it.id] - gap + EPS));
-      CD[it.id] = Math.max(0, Math.floor(AB[it.id] - 2 * gap + EPS));
-      DE[it.id] = Math.max(0, Math.floor(AB[it.id] - 3 * gap + EPS));
+      BC[it.id] = lowClamp(Math.floor(AB[it.id] - gap + EPS), it, 'BC');
+      CD[it.id] = lowClamp(Math.floor(AB[it.id] - 2 * gap + EPS), it, 'CD');
+      DE[it.id] = lowClamp(Math.floor(AB[it.id] - 3 * gap + EPS), it, 'DE');
     }
     Object.assign(byBoundary, { BC, CD, DE });
   } else {
@@ -154,16 +162,21 @@ export function recommend({
   const finals = finalCuts(items, newCuts, grade);
 
   // 표시용 행 + 급간
-  const rows = keys.map((b, idx) => {
+  const buildRows = (by, fin) => keys.map((b, idx) => {
     const prev = idx > 0 ? keys[idx - 1] : null;
     const gaps = {};
-    for (const it of perf) gaps[it.id] = prev ? byBoundary[prev][it.id] - byBoundary[b][it.id] : null;
-    return { boundary: b, perf: byBoundary[b], final: finals[b], gaps };
+    for (const it of perf) gaps[it.id] = prev ? by[prev][it.id] - by[b][it.id] : null;
+    return { boundary: b, perf: by[b], final: fin[b], gaps };
   });
-  let maxGapPct = 0;
-  for (const r of rows)
-    for (const it of perf)
-      if (r.gaps[it.id] !== null) maxGapPct = Math.max(maxGapPct, (r.gaps[it.id] / Number(it.max)) * 100);
+  const maxGapOf = (rs) => {
+    let m = 0;
+    for (const r of rs)
+      for (const it of perf)
+        if (r.gaps[it.id] !== null) m = Math.max(m, (r.gaps[it.id] / Number(it.max)) * 100);
+    return m;
+  };
+  const rows = buildRows(byBoundary, finals);
+  const maxGapPct = maxGapOf(rows);
 
   // 검증
   const diag = diagnose({ items, cuts: newCuts, grade, totals, aMaxPct, iAllowed });
@@ -174,9 +187,28 @@ export function recommend({
       if (v < 0 || v > Number(it.max)) outOfRange.push({ item: it.name, boundary: b, value: v });
     }
 
+  // 추천값이 배점을 넘어 그대로는 입력할 수 없을 때: 넘는 값만 배점으로 제한한 적용안.
+  // 제한하면 A 비율 등을 못 맞출 수 있으므로 그때의 진단(diag)을 다시 계산해 함께 돌려준다.
+  let capped = null;
+  if (outOfRange.length > 0) {
+    const cappedBy = {};
+    for (const [b, map] of Object.entries(byBoundary)) {
+      cappedBy[b] = {};
+      for (const it of perf) cappedBy[b][it.id] = Math.min(Number(it.max), Math.max(0, map[it.id]));
+    }
+    const cappedCuts = withPerfCuts(cuts, perf, cappedBy);
+    const cappedFinals = finalCuts(items, cappedCuts, grade);
+    const cappedRows = buildRows(cappedBy, cappedFinals);
+    capped = {
+      newCuts: cappedCuts, finals: cappedFinals, rows: cappedRows,
+      maxGapPct: maxGapOf(cappedRows),
+      diag: diagnose({ items, cuts: cappedCuts, grade, totals, aMaxPct, iAllowed }),
+    };
+  }
+
   return {
     ok: true, n, allowed, perfIds: perf.map((it) => it.id),
-    newCuts, rows, finals,
+    newCuts, rows, finals, capped, belowZero,
     checks: {
       aRatio: diag.aRatio, aCount: diag.aCount, aOk: diag.aOk,
       iCount: diag.iCount, iOk: diag.iOk,

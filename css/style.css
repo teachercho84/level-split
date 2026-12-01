@@ -378,6 +378,7 @@ details.advanced summary { cursor: pointer; padding: 9px 14px; font-weight: 600;
 .diag-note { margin: 12px 0 0; }
 
 .rec-table td, .rec-table th { font-variant-numeric: tabular-nums; }
+.rec-table td.rec-over { color: var(--danger); background: var(--danger-soft); }
 .rec-val { font-weight: 700; color: var(--ink); }
 .rec-changed { color: var(--accent-strong); background: var(--accent-soft); }
 .gap-bad { color: var(--danger); font-weight: 700; }

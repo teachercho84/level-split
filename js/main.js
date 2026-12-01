@@ -544,7 +544,7 @@ function renderRecommend(model) {
           const nw = r.perf[it.id];
           const gap = r.gaps[it.id];
           const wide = gap !== null && (gap / Number(it.max)) * 100 > 15 + 1e-9;
-          return `<td class="soft">${esc(cur)}</td><td class="rec-val ${cur === nw ? '' : 'rec-changed'}">${nw}</td><td class="${wide ? 'gap-bad' : 'soft'}">${gap === null ? '' : gap}</td>`;
+          return `<td class="soft">${esc(cur)}</td><td class="rec-val ${cur === nw ? '' : 'rec-changed'} ${nw > Number(it.max) ? 'rec-over' : ''}">${nw}</td><td class="${wide ? 'gap-bad' : 'soft'}">${gap === null ? '' : gap}</td>`;
         })
         .join('');
       return `<tr><th scope="row">${BOUNDARY_LABEL[r.boundary]}</th>${cells}<td>${fmt(r.final)}</td></tr>`;
@@ -553,15 +553,23 @@ function renderRecommend(model) {
   const c = rec.checks;
   const chk = (ok, text) => `<li class="${ok ? 'ok' : 'bad'}">${ok ? '✅' : '⚠️'} ${text}</li>`;
   const checks = [
-    chk(c.aOk, `검증 ① A 비율(추천값 적용 시): ${pct(c.aRatio)} (${c.aCount}/${rec.n}명, 상한 ${trimNum(state.aMaxPct)}%)`),
+    chk(c.aOk && c.feasible, `검증 ① A 비율(${c.feasible ? '추천값 적용 시' : '추천값을 그대로 쓴다면 · 실현 불가'}): ${pct(c.aRatio)} (${c.aCount}/${rec.n}명, 상한 ${trimNum(state.aMaxPct)}%)`),
     state.grade === 1
-      ? chk(c.iOk, `검증 ② I(미도달) 인원(추천값 적용 시): ${c.iCount}명 (허용 ${state.iAllowed}명)`)
+      ? chk(c.iOk && c.feasible, `검증 ② I(미도달) 인원(${c.feasible ? '추천값 적용 시' : '추천값을 그대로 쓴다면 · 실현 불가'}): ${c.iCount}명 (허용 ${state.iAllowed}명)`)
       : '<li class="soft">검증 ② I(미도달) 인원: 해당없음 (2~3학년)</li>',
     chk(c.feasible, c.feasible
       ? '검증 ③ 추천 분할점수 실현 가능성: 가능'
       : `검증 ③ 추천 분할점수 실현 가능성: 불가능 — ${c.outOfRange.slice(0, 3).map((o) => `${o.item} ${BOUNDARY_LABEL[o.boundary]}=${o.value}`).join(', ')} 가 0~배점 범위를 벗어나요. 수행 분할점수만으로는 조건을 만족할 수 없어요.`),
     chk(c.gapOk, `급간 최대 ${trimNum(c.maxGapPct)}점 (기준 15점 이내)${c.gapOk ? '' : ' — 빨간 칸은 폭이 넓어요'}`),
+    rec.belowZero.length
+      ? chk(false, `일부 경계가 0 미만이라 0으로 맞췄어요(${[...new Set(rec.belowZero.map((o) => `${o.item} ${BOUNDARY_LABEL[o.boundary]}`))].slice(0, 4).join(', ')}). 급간이 15점보다 좁아져요.`)
+      : '',
   ].join('');
+  const cap = rec.capped;
+  const capNote = cap
+    ? `<p class="banner banner-error">배점을 넘는 추천값(${c.outOfRange.slice(0, 3).map((o) => `${o.item} ${BOUNDARY_LABEL[o.boundary]}=${o.value}`).join(', ')})이라 그대로 적용할 수 없어요.
+배점 한도로 적용하면 A 비율 ${pct(cap.diag.aRatio)} (${cap.diag.aCount}/${rec.n}명) — 상한 ${trimNum(state.aMaxPct)}% ${cap.diag.aOk ? '이내' : '초과'}${state.grade === 1 ? `, I(미도달) ${cap.diag.iCount}명 (허용 ${state.iAllowed}명)` : ''}</p>`
+    : '';
   const alreadyOk = model.diag.aOk && (state.grade !== 1 || model.diag.iOk);
   const same = rec.rows.every((r) => perf.every((it) => state.cuts[it.id][r.boundary] === r.perf[it.id]));
   root.innerHTML = `
@@ -575,8 +583,10 @@ function renderRecommend(model) {
       </table>
     </div>
     <ul class="checks">${checks}</ul>
+    ${capNote}
     <div class="toolbar toolbar-top">
-      <button type="button" class="btn btn-primary" id="applyRec">추천값 적용</button>
+      <button type="button" class="btn btn-primary" id="applyRec" ${c.feasible ? '' : 'disabled'}>추천값 적용</button>
+      ${cap ? '<button type="button" class="btn btn-quiet" id="applyCapped">배점 한도로 적용</button>' : ''}
       <button type="button" class="btn btn-flat" id="undoRec" ${undoCuts ? '' : 'hidden'}>적용 전 값으로 되돌리기</button>
       <span class="soft toolbar-tip">적용하면 2단계의 수행 분할점수가 추천값으로 바뀌어요. 나이스에도 같은 값을 입력하세요.</span>
     </div>
@@ -610,8 +620,12 @@ function applyResultHtml() {
 
 function bindRecommend() {
   $('cardRecommend').addEventListener('click', (e) => {
-    if (e.target.id === 'applyRec' && lastRec?.ok) {
+    const targetId = e.target.id;
+    if ((targetId === 'applyRec' || targetId === 'applyCapped') && lastRec?.ok) {
       const rec = lastRec;
+      const capped = targetId === 'applyCapped';
+      if (capped ? !rec.capped : !rec.checks.feasible) return; // 배점을 넘는 추천값은 그대로 적용하지 않는다
+      const newCuts = capped ? rec.capped.newCuts : rec.newCuts;
       const beforeDiag = analysisModel()?.diag;
       const keys = boundariesFor(state.grade);
       const changes = rec.perfIds.map((id) => {
@@ -620,11 +634,11 @@ function bindRecommend() {
         return {
           name: `${it.name} (${labels})`,
           from: keys.map((k) => state.cuts[id][k]).join(' · '),
-          to: keys.map((k) => rec.newCuts[id][k]).join(' · '),
+          to: keys.map((k) => newCuts[id][k]).join(' · '),
         };
       });
       undoCuts = JSON.parse(JSON.stringify(state.cuts));
-      for (const id of rec.perfIds) state.cuts[id] = { ...state.cuts[id], ...rec.newCuts[id] };
+      for (const id of rec.perfIds) state.cuts[id] = { ...state.cuts[id], ...newCuts[id] };
       persist();
       lastApply = { before: beforeDiag, after: analysisModel()?.diag, changes, feasible: rec.checks.feasible };
       applyFresh = true; // 이번 렌더에서만 짧게 강조

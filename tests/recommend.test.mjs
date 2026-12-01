@@ -94,6 +94,54 @@ test('조건을 만족할 수 없으면 feasible=false (추천값이 만점 초�
   assert.ok(r.checks.outOfRange.length > 0);
 });
 
+test('배점 초과 시 capped: 값이 0~배점으로 제한되고 진단은 제한값 기준으로 다시 계산된다', () => {
+  const t = Array(10).fill(100);
+  const items = [{ id: 'f', name: '수행', type: 'perf', ratio: 100, max: 100 }];
+  const cuts = { f: { AB: 90, BC: 80, CD: 70, DE: 60 } };
+  const r = recommend({ items, cuts, grade: 2, totals: t });
+  assert.equal(r.checks.feasible, false);
+  assert.ok(r.rows[0].perf.f > 100); // 원래 추천값은 배점 초과
+  assert.ok(r.capped);
+  const v = r.capped.rows.map((x) => x.perf.f);
+  for (const x of v) assert.ok(x >= 0 && x <= 100);
+  assert.equal(v[0], 100);
+  for (let i = 1; i < v.length; i += 1) assert.ok(v[i] <= v[i - 1]); // 경계 순서 유지
+  assert.deepEqual(r.capped.newCuts.f.AB, 100);
+  // 100점으로 제한하면 모두 100점인 10명이 전부 A → 상한을 못 맞춘다(솔직하게 드러나야 함)
+  assert.equal(r.capped.diag.aCount, 10);
+  assert.equal(r.capped.diag.aOk, false);
+});
+
+test('실현 가능하면 capped는 null', () => {
+  assert.equal(recommend(base).capped, null);
+});
+
+test('아래 경계가 0 미만이면 belowZero에 기록하고 값은 0 이상이다', () => {
+  // 점수가 모두 낮아 A/B 추천값이 작다 → C/D, D/E가 0 미만으로 계산됨
+  const t = Array.from({ length: 20 }, (_, i) => 10 + i);
+  const items = [{ id: 'f', name: '수행', type: 'perf', ratio: 100, max: 100 }];
+  const cuts = { f: { AB: 90, BC: 80, CD: 70, DE: 60 } };
+  const r = recommend({ items, cuts, grade: 2, totals: t });
+  const ab = r.rows[0].perf.f;
+  assert.ok(ab < 45);
+  for (const row of r.rows) assert.ok(row.perf.f >= 0);
+  assert.ok(r.belowZero.some((z) => z.boundary === 'DE' && z.raw < 0));
+  assert.ok(r.belowZero.every((z) => ['BC', 'CD', 'DE'].includes(z.boundary)));
+});
+
+test('A/B만 0이 되는 정상 상황은 belowZero가 비어 있다', () => {
+  // 지필 기여가 이미 커서 수행이 0이어도 A가 상한 이하 → A/B=0 (정상)
+  const t = Array(20).fill(50);
+  const items = [
+    { id: 'p', name: '지필', type: 'paper', ratio: 90, max: 100 },
+    { id: 'f', name: '수행', type: 'perf', ratio: 10, max: 100 },
+  ];
+  const cuts = { p: { AB: 90, BC: 80, CD: 70, DE: 60 }, f: { AB: 90, BC: 80, CD: 70, DE: 60 } };
+  const r = recommend({ items, cuts, grade: 2, totals: t });
+  assert.equal(r.rows[0].perf.f, 0);
+  assert.equal(r.belowZero.filter((z) => z.boundary === 'AB').length, 0);
+});
+
 test('입력 부족: 지필 분할점수가 비면 사유를 돌려준다', () => {
   const cuts = { ...exampleCuts, p1: { AB: null, BC: 1, CD: 1, DE: 1 } };
   const r = recommend({ ...base, cuts });
