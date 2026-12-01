@@ -499,7 +499,7 @@ function renderAnalysis(model) {
   root.innerHTML = `
     <h2 class="card-title" id="stepAnalysis">성취도 분석 (진단)</h2>
     <div class="table-scroll">
-      <table class="grid compact">
+      <table class="grid compact dist-table">
         <thead><tr><th scope="col">성취도</th>${head}<th scope="col">전체 인원</th><th scope="col">전체 비율</th></tr></thead>
         <tbody>${rows}<tr class="row-sum"><th scope="row">합계(응시)</th>${sumCells}<td>${dist.overall.total}</td><td></td></tr></tbody>
       </table>
