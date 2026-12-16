@@ -393,3 +393,22 @@ test('추천값이 배점을 넘으면: 추천값 적용은 막히고, 배점 �
   $('undoRec').click();
   assert.equal(cutInput('i3', 'AB').value, '90');
 });
+
+test('4단계 "학생별 점수·성취도" 탭: 전체 29명 표와 반별 필터, 분포 탭으로 복귀', async () => {
+  go(3);
+  await upload(scoreFile());
+  $('analyzeBtn').click();
+  document.querySelector('[data-atab="students"]').click();
+  assert.equal($('cardStudents').hidden, false);
+  assert.equal($('cardAnalysis').hidden, true);
+  assert.equal($('cardRecommend').hidden, true);
+  assert.equal(document.querySelectorAll('.students-table tbody tr').length, 29);
+  const levels = [...document.querySelectorAll('.students-table .lvl')].map((e) => e.textContent);
+  assert.equal(levels.filter((l) => l === 'A').length, 6, '분포표의 A 6명과 일치');
+  document.querySelector('[data-sclass="0"]').click();
+  const rows = document.querySelectorAll('.students-table tbody tr');
+  assert.ok(rows.length > 0 && rows.length < 29);
+  document.querySelector('[data-atab="dist"]').click();
+  assert.equal($('cardAnalysis').hidden, false);
+  assert.equal($('cardStudents').hidden, true);
+});

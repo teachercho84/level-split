@@ -25,6 +25,8 @@ let lastApply = null; // 추천값 적용 전·후 진단과 수행 분할점수
 let applyFresh = false; // 적용 직후 첫 렌더에서만 짧게 강조하기 위한 표시
 let currentStep = 1; // 지금 보고 있는 단계(1~5)
 let analyzed = false; // 4단계에 들어가 분석을 시작했는지(그 전에는 메뉴에도 결과를 보여주지 않는다)
+let analysisTab = 'dist'; // 4단계 안의 탭: 'dist'(분포·추천) | 'students'(학생별 점수)
+let studentClass = 'all'; // 학생별 점수 탭에서 보는 반: 'all' 또는 반 번호(인덱스)
 const cutErrors = new Map(); // "항목id:경계" → 오류 메시지
 
 // ── 파생 값 ───────────────────────────────────────────────────────
@@ -516,6 +518,67 @@ function renderAnalysis(model) {
       : '⚠️ 위 진단에서 경고가 있어요. 아래 추천에서 조건을 만족하는 수행 분할점수를 확인하세요.'}</p>`;
 }
 
+// ── 4-2. 학생별 점수 탭 ───────────────────────────────────────────
+function renderAnalysisTabs(model) {
+  const bar = $('analysisTabs');
+  bar.hidden = !model;
+  const tabs = [['dist', '분포·진단·추천'], ['students', '학생별 점수·성취도']];
+  bar.innerHTML = tabs
+    .map(([k, t]) => `<button type="button" role="tab" class="subtab ${analysisTab === k ? 'is-active' : ''}" data-atab="${k}" aria-selected="${analysisTab === k}">${t}</button>`)
+    .join('');
+  const students = analysisTab === 'students';
+  if (model) {
+    $('cardAnalysis').hidden = students;
+    $('cardRecommend').hidden = students || $('cardRecommend').hidden;
+  }
+}
+
+function renderStudents(model) {
+  const root = $('cardStudents');
+  root.hidden = !model || analysisTab !== 'students';
+  if (!model) return;
+  const { evaluated } = model;
+  if (studentClass !== 'all' && !evaluated[Number(studentClass)]) studentClass = 'all';
+  const shown = studentClass === 'all' ? evaluated : [evaluated[Number(studentClass)]];
+  const filter = [['all', '전체']].concat(evaluated.map((c, i) => [String(i), c.name]))
+    .map(([k, t]) => `<button type="button" class="chip chip-filter ${String(studentClass) === k ? 'is-active' : ''}" data-sclass="${k}">${esc(t)}</button>`)
+    .join('');
+  const head = state.items.map((it) => `<th scope="col">${esc(it.name)}<span class="th-sub">/${trimNum(it.max)}</span></th>`).join('');
+  const rows = shown
+    .flatMap((cls) => cls.students.map((st) => `<tr class="${st.level === null ? 'row-hot' : ''}">
+        <td>${esc(cls.name)}</td><th scope="row">${esc(st.no)}</th>
+        ${state.items.map((it) => `<td>${fmt(st.scores[it.id])}</td>`).join('')}
+        <td>${st.total === null ? '' : fmt(Math.round(st.total * 100) / 100)}</td>
+        <td><span class="lvl lvl-${st.level ?? 'none'}">${st.level ?? '-'}</span></td></tr>`))
+    .join('');
+  const count = shown.reduce((n, c) => n + c.students.length, 0);
+  root.innerHTML = `
+    <h2 class="card-title" id="stepStudents">학생별 점수와 성취도</h2>
+    <div class="chips students-filter" role="group" aria-label="반 선택">${filter}</div>
+    <p class="soft card-note">총 ${count}명 · 최종점수는 반영비율을 적용한 값이고, 현재 분할점수 기준의 성취도입니다. 점수가 하나도 없는 학생은 성취도가 비어 있습니다.</p>
+    <div class="table-scroll students-scroll">
+      <table class="grid compact dist-table students-table">
+        <thead><tr><th scope="col">반</th><th scope="col">번호</th>${head}<th scope="col">최종점수</th><th scope="col">성취도</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function bindAnalysisTabs() {
+  $('analysisTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-atab]');
+    if (!b) return;
+    analysisTab = b.dataset.atab;
+    renderAll();
+  });
+  $('cardStudents').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sclass]');
+    if (!b) return;
+    studentClass = b.dataset.sclass;
+    renderAll();
+  });
+}
+
 // ── 5. 수행 분할점수 추천 ─────────────────────────────────────────
 let lastRec = null;
 
@@ -780,6 +843,8 @@ function renderAll(skip = []) {
   const model = analysisModel();
   renderAnalysis(model);
   renderRecommend(model);
+  renderAnalysisTabs(model);
+  renderStudents(model);
   if (!uploaded) analyzed = false;
   // 점수가 사라지는 등으로 지금 단계가 잠기면 열려 있는 가장 가까운 앞 단계로 돌아간다
   while (currentStep > 1 && stepLock(currentStep)) currentStep -= 1;
@@ -832,6 +897,7 @@ bindSettings();
 bindCuts();
 bindUpload();
 bindRecommend();
+bindAnalysisTabs();
 bindExport();
 currentStep = initialStep();
 renderAll();

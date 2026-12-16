@@ -459,3 +459,25 @@ details.advanced summary { cursor: pointer; padding: 9px 14px; font-weight: 600;
 .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .brand-icon { flex: none; border-radius: 11px; box-shadow: var(--shadow-sm); }
 @media (max-width: 640px) { .brand-icon { width: 36px; height: 36px; } }
+
+/* ===== 4단계 안의 보기 탭, 학생별 점수 표 ===== */
+.subtabs { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
+.subtab {
+  font: inherit; font-weight: 600; font-size: 0.92rem; cursor: pointer;
+  padding: 8px 16px; border-radius: 999px;
+  color: var(--ink-soft); background: var(--paper); border: 1px solid var(--line);
+}
+.subtab:hover { background: var(--flat); }
+.subtab.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.subtab:focus-visible, .chip-filter:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.chip-filter { cursor: pointer; font-family: inherit; padding: 4px 14px; background: var(--paper); color: var(--ink-soft); border-color: var(--line); }
+.chip-filter:hover { background: var(--flat); }
+.chip-filter.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.students-scroll { max-height: 70vh; overflow-y: auto; }
+.students-table { font-variant-numeric: tabular-nums; }
+.students-table thead th { position: sticky; top: 0; z-index: 1; }
+.students-table td, .students-table th[scope="row"] { text-align: center; }
+.lvl { display: inline-block; min-width: 1.8em; padding: 1px 8px; border-radius: 999px; font-weight: 700; background: var(--accent-soft); color: var(--accent-strong); }
+.lvl-A { background: var(--accent); color: var(--accent-ink); }
+.lvl-I { background: var(--danger-soft); color: var(--danger); }
+.lvl-none { background: transparent; color: var(--ink-soft); }
