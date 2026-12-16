@@ -481,3 +481,13 @@ details.advanced summary { cursor: pointer; padding: 9px 14px; font-weight: 600;
 .lvl-A { background: var(--accent); color: var(--accent-ink); }
 .lvl-I { background: var(--danger-soft); color: var(--danger); }
 .lvl-none { background: transparent; color: var(--ink-soft); }
+
+/* ===== 수행 점수 직접 수정 ===== */
+.score-input { width: 5rem; padding: 4px 6px; text-align: center; font: inherit; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+.score-input:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
+.score-input.is-invalid { border-color: var(--danger); background: var(--danger-soft); }
+.cell-edited { background: var(--accent-soft); }
+.cell-edited .score-input { border-color: var(--accent-strong); font-weight: 700; }
+.edit-bar { min-height: 1.6rem; margin: 0 0 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.edit-note { color: var(--accent-strong); font-weight: 650; font-size: 0.9rem; }

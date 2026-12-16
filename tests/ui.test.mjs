@@ -412,3 +412,35 @@ test('4단계 "학생별 점수·성취도" 탭: 전체 29명 표와 반별 필�
   assert.equal($('cardAnalysis').hidden, false);
   assert.equal($('cardStudents').hidden, true);
 });
+
+test('학생별 탭에서 수행 점수를 고치면 최종점수·성취도·분포가 다시 계산되고, 원래대로 되돌릴 수 있다', async () => {
+  go(3);
+  await upload(scoreFile());
+  $('analyzeBtn').click();
+  document.querySelector('[data-atab="students"]').click();
+  document.querySelector('[data-sclass="all"]').click();
+  assert.equal(document.querySelectorAll('.students-table .score-input').length, 29, '수행 칸만 입력 가능');
+  const input = document.querySelector('.students-table .score-input');
+  const tr = input.closest('tr');
+  const beforeTotal = tr.querySelector('.cell-total').textContent;
+  const beforeLevel = tr.querySelector('.cell-level').textContent;
+  const orig = input.value;
+  type(input, 0);
+  assert.notEqual(tr.querySelector('.cell-total').textContent, beforeTotal, '최종점수가 바뀐다');
+  assert.ok(input.parentElement.classList.contains('cell-edited'));
+  assert.match($('editBar').textContent, /수정한 점수 1개/);
+  type(input, 150); // 배점 초과는 반영하지 않는다
+  assert.ok(input.classList.contains('is-invalid'));
+  assert.match($('editBar').textContent, /수정한 점수 1개/);
+  const edited = document.querySelector('.students-table .score-input');
+  assert.equal(edited, input, '입력 중인 칸이 다시 그려지지 않는다');
+  type(input, 100);
+  const hi = tr.querySelector('.cell-level').textContent;
+  assert.ok(['A', 'B', 'C', 'D', 'E'].includes(hi));
+  document.querySelector('[data-sreset]').click();
+  const again = document.querySelector('.students-table .score-input');
+  assert.equal(again.value, orig);
+  assert.equal(again.closest('tr').querySelector('.cell-total').textContent, beforeTotal);
+  assert.equal(again.closest('tr').querySelector('.cell-level').textContent, beforeLevel);
+  assert.equal(document.querySelector('[data-sreset]'), null);
+});

@@ -533,35 +533,93 @@ function renderAnalysisTabs(model) {
   }
 }
 
+const editKey = (ci, si, id) => `${ci}:${si}:${id}`;
+
+function studentRowHtml(cls, ci, st, si) {
+  const edits = uploaded?.edits || {};
+  const cells = state.items.map((it) => {
+    const v = st.scores[it.id];
+    const k = editKey(ci, si, it.id);
+    if (it.type !== 'perf') return `<td>${fmt(v)}</td>`;
+    const changed = k in edits;
+    return `<td class="${changed ? 'cell-edited' : ''}"><input type="number" class="score-input" inputmode="decimal" step="any" min="0" max="${it.max}"
+        value="${v === undefined || v === null ? '' : fmt(v)}" data-ci="${ci}" data-si="${si}" data-item="${esc(it.id)}"
+        aria-label="${esc(cls.name)} ${esc(st.no)}번 ${esc(it.name)}" ${changed ? `title="원래 점수: ${esc(fmt(edits[k]))}"` : ''}></td>`;
+  }).join('');
+  return `<tr class="${st.level === null ? 'row-hot' : ''}" data-ci="${ci}" data-si="${si}">
+        <td>${esc(cls.name)}</td><th scope="row">${esc(st.no)}</th>${cells}
+        <td class="cell-total">${st.total === null ? '' : fmt(Math.round(st.total * 100) / 100)}</td>
+        <td class="cell-level"><span class="lvl lvl-${st.level ?? 'none'}">${st.level ?? '-'}</span></td></tr>`;
+}
+
+function editedSummaryHtml() {
+  const n = Object.keys(uploaded?.edits || {}).length;
+  return n
+    ? `<span class="edit-note">✏️ 수정한 점수 ${n}개</span> <button type="button" class="btn btn-quiet btn-small" data-sreset="1">모두 원래대로</button>`
+    : '';
+}
+
 function renderStudents(model) {
   const root = $('cardStudents');
   root.hidden = !model || analysisTab !== 'students';
   if (!model) return;
   const { evaluated } = model;
   if (studentClass !== 'all' && !evaluated[Number(studentClass)]) studentClass = 'all';
-  const shown = studentClass === 'all' ? evaluated : [evaluated[Number(studentClass)]];
   const filter = [['all', '전체']].concat(evaluated.map((c, i) => [String(i), c.name]))
     .map(([k, t]) => `<button type="button" class="chip chip-filter ${String(studentClass) === k ? 'is-active' : ''}" data-sclass="${k}">${esc(t)}</button>`)
     .join('');
-  const head = state.items.map((it) => `<th scope="col">${esc(it.name)}<span class="th-sub">/${trimNum(it.max)}</span></th>`).join('');
-  const rows = shown
-    .flatMap((cls) => cls.students.map((st) => `<tr class="${st.level === null ? 'row-hot' : ''}">
-        <td>${esc(cls.name)}</td><th scope="row">${esc(st.no)}</th>
-        ${state.items.map((it) => `<td>${fmt(st.scores[it.id])}</td>`).join('')}
-        <td>${st.total === null ? '' : fmt(Math.round(st.total * 100) / 100)}</td>
-        <td><span class="lvl lvl-${st.level ?? 'none'}">${st.level ?? '-'}</span></td></tr>`))
+  const head = state.items.map((it) => `<th scope="col">${esc(it.name)}<span class="th-sub">/${trimNum(it.max)}${it.type === 'perf' ? ' · 수정 가능' : ''}</span></th>`).join('');
+  let count = 0;
+  const rows = evaluated
+    .flatMap((cls, ci) => (studentClass === 'all' || String(ci) === String(studentClass)
+      ? cls.students.map((st, si) => { count += 1; return studentRowHtml(cls, ci, st, si); })
+      : []))
     .join('');
-  const count = shown.reduce((n, c) => n + c.students.length, 0);
   root.innerHTML = `
     <h2 class="card-title" id="stepStudents">학생별 점수와 성취도</h2>
     <div class="chips students-filter" role="group" aria-label="반 선택">${filter}</div>
-    <p class="soft card-note">총 ${count}명 · 최종점수는 반영비율을 적용한 값이고, 현재 분할점수 기준의 성취도입니다. 점수가 하나도 없는 학생은 성취도가 비어 있습니다.</p>
+    <p class="soft card-note">총 ${count}명 · <b>수행평가 점수 칸은 직접 고칠 수 있어요.</b> 고치면 최종점수·성취도·분포·추천이 바로 다시 계산됩니다. 고친 점수는 이 화면(브라우저)에만 반영되고 원본 파일은 바뀌지 않으며, 결과 엑셀에는 고친 점수가 들어갑니다.</p>
+    <p class="edit-bar" id="editBar">${editedSummaryHtml()}</p>
     <div class="table-scroll students-scroll">
       <table class="grid compact dist-table students-table">
         <thead><tr><th scope="col">반</th><th scope="col">번호</th>${head}<th scope="col">최종점수</th><th scope="col">성취도</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+}
+
+/** 수행 점수 한 칸을 고쳤을 때: 입력 중인 칸은 그대로 두고 나머지 화면만 다시 계산 */
+function onScoreEdit(input) {
+  const ci = Number(input.dataset.ci);
+  const si = Number(input.dataset.si);
+  const id = input.dataset.item;
+  const item = state.items.find((it) => it.id === id);
+  const stu = uploaded?.classes[ci]?.students[si];
+  if (!item || !stu) return;
+  const raw = input.value.trim();
+  const v = raw === '' ? null : Number(raw);
+  const bad = v !== null && (!Number.isFinite(v) || v < 0 || v > item.max);
+  input.classList.toggle('is-invalid', bad);
+  if (bad) {
+    input.title = `0 ~ ${trimNum(item.max)} 사이로 입력해 주세요`;
+    return;
+  }
+  const k = editKey(ci, si, id);
+  uploaded.edits ||= {};
+  if (!(k in uploaded.edits)) uploaded.edits[k] = stu.scores[id] ?? null;
+  if (v === null) delete stu.scores[id];
+  else stu.scores[id] = v;
+  if ((uploaded.edits[k] ?? null) === v) delete uploaded.edits[k]; // 원래 값으로 되돌리면 수정 표시도 지운다
+  input.parentElement.classList.toggle('cell-edited', k in uploaded.edits);
+  renderAll(['students']);
+  const tr = input.closest('tr');
+  const st = analysisModel()?.evaluated[ci]?.students[si];
+  if (tr && st) {
+    tr.querySelector('.cell-total').textContent = st.total === null ? '' : fmt(Math.round(st.total * 100) / 100);
+    tr.querySelector('.cell-level').innerHTML = `<span class="lvl lvl-${st.level ?? 'none'}">${st.level ?? '-'}</span>`;
+    tr.classList.toggle('row-hot', st.level === null);
+  }
+  $('editBar').innerHTML = editedSummaryHtml();
 }
 
 function bindAnalysisTabs() {
@@ -572,10 +630,25 @@ function bindAnalysisTabs() {
     renderAll();
   });
   $('cardStudents').addEventListener('click', (e) => {
+    if (e.target.closest('[data-sreset]') && uploaded?.edits) {
+      for (const [k, orig] of Object.entries(uploaded.edits)) {
+        const [ci, si, id] = k.split(':');
+        const stu = uploaded.classes[Number(ci)]?.students[Number(si)];
+        if (!stu) continue;
+        if (orig === null) delete stu.scores[id];
+        else stu.scores[id] = orig;
+      }
+      uploaded.edits = {};
+      renderAll();
+      return;
+    }
     const b = e.target.closest('[data-sclass]');
     if (!b) return;
     studentClass = b.dataset.sclass;
     renderAll();
+  });
+  $('cardStudents').addEventListener('input', (e) => {
+    if (e.target.classList?.contains('score-input')) onScoreEdit(e.target);
   });
 }
 
@@ -844,7 +917,7 @@ function renderAll(skip = []) {
   renderAnalysis(model);
   renderRecommend(model);
   renderAnalysisTabs(model);
-  renderStudents(model);
+  if (!skip.includes('students')) renderStudents(model);
   if (!uploaded) analyzed = false;
   // 점수가 사라지는 등으로 지금 단계가 잠기면 열려 있는 가장 가까운 앞 단계로 돌아간다
   while (currentStep > 1 && stepLock(currentStep)) currentStep -= 1;
